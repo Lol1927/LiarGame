@@ -1,0 +1,554 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no" />
+  <meta name="theme-color" content="#111111" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black" />
+  <meta name="apple-mobile-web-app-title" content="라이어 게임" />
+  <link rel="manifest" href="manifest.json" />
+  <link rel="apple-touch-icon" href="icons/icon-192.png" />
+  <title>라이어 게임</title>
+  <style>
+    :root {
+      --bg: #111;
+      --bg2: #1c1c1e;
+      --bg3: #2c2c2e;
+      --text: #f2f2f7;
+      --text2: #aeaeb2;
+      --border: rgba(255,255,255,0.12);
+      --accent: #f2f2f7;
+      --green: #30d158;
+      --red: #ff453a;
+      --blue: #0a84ff;
+      --radius: 14px;
+      --radius-sm: 10px;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; -webkit-tap-highlight-color: transparent; }
+    html, body { height: 100%; background: var(--bg); color: var(--text); font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; }
+    body { display: flex; flex-direction: column; }
+
+    #app { flex: 1; overflow-y: auto; padding: env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left); }
+
+    .screen { display: none; padding: 24px 20px 40px; min-height: 100%; }
+    .screen.active { display: block; }
+
+    h1 { font-size: 28px; font-weight: 700; margin-bottom: 6px; }
+    h2 { font-size: 22px; font-weight: 600; margin-bottom: 6px; }
+    .sub { font-size: 15px; color: var(--text2); line-height: 1.6; margin-bottom: 24px; }
+
+    /* Inputs */
+    .field { margin-bottom: 14px; }
+    .field label { display: block; font-size: 12px; color: var(--text2); margin-bottom: 6px; font-weight: 500; letter-spacing: 0.04em; text-transform: uppercase; }
+    input[type=text], input[type=number] {
+      width: 100%; padding: 13px 14px;
+      background: var(--bg2); border: 0.5px solid var(--border);
+      border-radius: var(--radius-sm); color: var(--text); font-size: 16px;
+    }
+    input:focus { outline: none; border-color: rgba(255,255,255,0.35); }
+
+    /* Toggle */
+    .toggle-row { display: flex; align-items: center; justify-content: space-between; padding: 14px 0; border-bottom: 0.5px solid var(--border); }
+    .toggle-row span { font-size: 15px; }
+    .toggle-row .desc { font-size: 13px; color: var(--text2); margin-top: 2px; }
+    .toggle { position: relative; width: 51px; height: 31px; flex-shrink: 0; }
+    .toggle input { opacity: 0; width: 0; height: 0; }
+    .toggle-slider { position: absolute; inset: 0; background: var(--bg3); border-radius: 31px; transition: 0.25s; }
+    .toggle-slider:before { content: ''; position: absolute; height: 27px; width: 27px; left: 2px; bottom: 2px; background: #fff; border-radius: 50%; transition: 0.25s; }
+    .toggle input:checked + .toggle-slider { background: var(--green); }
+    .toggle input:checked + .toggle-slider:before { transform: translateX(20px); }
+
+    /* Buttons */
+    .btn { display: block; width: 100%; padding: 15px; border-radius: var(--radius); border: none; font-size: 17px; font-weight: 600; cursor: pointer; text-align: center; margin-bottom: 10px; transition: opacity 0.15s, transform 0.1s; }
+    .btn:active { transform: scale(0.97); opacity: 0.8; }
+    .btn.primary { background: var(--accent); color: #111; }
+    .btn.secondary { background: var(--bg2); color: var(--text); border: 0.5px solid var(--border); }
+    .btn.danger { background: rgba(255,69,58,0.15); color: var(--red); border: 0.5px solid rgba(255,69,58,0.3); }
+
+    /* Section header */
+    .section-label { font-size: 12px; color: var(--text2); font-weight: 600; letter-spacing: 0.06em; text-transform: uppercase; margin: 24px 0 10px; }
+
+    /* Score grid */
+    .score-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); gap: 8px; margin-bottom: 20px; }
+    .score-card { background: var(--bg2); border-radius: var(--radius-sm); padding: 12px 8px; text-align: center; border: 0.5px solid var(--border); }
+    .score-card.leading { border-color: var(--green); }
+    .score-name { font-size: 12px; color: var(--text2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-bottom: 4px; }
+    .score-val { font-size: 24px; font-weight: 700; }
+    .score-val.leading { color: var(--green); }
+
+    /* Progress bar */
+    .prog-wrap { background: var(--bg3); border-radius: 4px; height: 5px; margin-bottom: 28px; overflow: hidden; }
+    .prog-fill { height: 100%; background: var(--accent); border-radius: 4px; transition: width 0.3s ease; }
+
+    /* Tag badges */
+    .badge { display: inline-block; padding: 5px 14px; border-radius: 20px; font-size: 13px; font-weight: 600; margin-bottom: 16px; }
+    .badge.liar { background: rgba(255,69,58,0.18); color: var(--red); }
+    .badge.citizen { background: rgba(48,209,88,0.15); color: var(--green); }
+    .badge.no-liar { background: rgba(10,132,255,0.15); color: var(--blue); }
+
+    /* Topic display */
+    .topic-big { font-size: 36px; font-weight: 700; text-align: center; margin: 20px 0; }
+    .topic-hidden { font-size: 36px; font-weight: 700; text-align: center; margin: 20px 0; color: var(--text2); letter-spacing: 8px; }
+
+    /* Vote list */
+    .vote-list { display: flex; flex-direction: column; gap: 8px; margin-bottom: 20px; }
+    .vote-item { display: flex; align-items: center; justify-content: space-between; padding: 15px 16px; background: var(--bg2); border-radius: var(--radius-sm); border: 0.5px solid var(--border); cursor: pointer; transition: border-color 0.15s; font-size: 16px; }
+    .vote-item:active { opacity: 0.7; }
+    .vote-item.selected { border-color: var(--blue); background: rgba(10,132,255,0.1); color: var(--blue); }
+    .vote-item .check { width: 22px; height: 22px; border-radius: 50%; border: 1.5px solid var(--border); }
+    .vote-item.selected .check { background: var(--blue); border-color: var(--blue); display: flex; align-items: center; justify-content: center; }
+    .vote-item.selected .check::after { content: '✓'; color: #fff; font-size: 13px; font-weight: 700; }
+
+    /* Result card */
+    .result-box { background: var(--bg2); border-radius: var(--radius); padding: 18px; margin-bottom: 16px; border: 0.5px solid var(--border); }
+    .result-row { display: flex; justify-content: space-between; align-items: center; padding: 8px 0; border-bottom: 0.5px solid var(--border); font-size: 15px; }
+    .result-row:last-child { border-bottom: none; }
+    .result-label { color: var(--text2); }
+    .result-val { font-weight: 600; }
+    .result-val.pos { color: var(--green); }
+    .result-val.neg { color: var(--red); }
+
+    /* Winner screen */
+    .winner-hero { text-align: center; padding: 40px 0 30px; }
+    .winner-trophy { font-size: 72px; margin-bottom: 16px; }
+    .winner-label { font-size: 15px; color: var(--text2); margin-bottom: 6px; }
+    .winner-name { font-size: 32px; font-weight: 700; }
+
+    /* Overlay / Modal */
+    .overlay { position: fixed; inset: 0; background: rgba(0,0,0,0.7); display: flex; align-items: flex-end; justify-content: center; z-index: 100; padding: 0; }
+    .modal { background: var(--bg2); border-radius: 28px 28px 0 0; padding: 32px 24px 48px; width: 100%; max-width: 480px; text-align: center; }
+    .modal-handle { width: 36px; height: 4px; background: var(--bg3); border-radius: 2px; margin: 0 auto 24px; }
+    .modal h3 { font-size: 20px; font-weight: 700; margin-bottom: 4px; }
+    .modal .msub { font-size: 14px; color: var(--text2); margin-bottom: 24px; }
+    .modal .topic-big { margin: 16px 0 28px; }
+
+    /* Player name list in setup */
+    .player-list { display: flex; flex-direction: column; gap: 8px; }
+
+    /* Chip topics */
+    .chip-wrap { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+    .chip { padding: 7px 14px; border-radius: 20px; font-size: 14px; background: var(--bg2); border: 0.5px solid var(--border); color: var(--text2); cursor: default; }
+
+    /* Info box */
+    .info-box { background: var(--bg2); border-radius: var(--radius-sm); padding: 14px 16px; font-size: 14px; color: var(--text2); line-height: 1.7; margin-bottom: 20px; border: 0.5px solid var(--border); }
+    .info-box strong { color: var(--text); }
+
+    /* Divider */
+    .divider { height: 0.5px; background: var(--border); margin: 20px 0; }
+
+    /* Spacer */
+    .spacer { height: 16px; }
+  </style>
+</head>
+<body>
+<div id="app">
+
+  <!-- ── SETUP ── -->
+  <div class="screen active" id="s-setup">
+    <h1>🎭 라이어 게임</h1>
+    <p class="sub">설정을 완료하고 게임을 시작하세요.</p>
+
+    <div class="field">
+      <label>플레이어 수 (2~8명)</label>
+      <input type="number" id="player-count" min="2" max="8" value="4" />
+    </div>
+
+    <div class="section-label">플레이어 이름</div>
+    <div class="player-list" id="player-list"></div>
+
+    <div class="divider"></div>
+
+    <div class="toggle-row">
+      <div>
+        <div class="sub" style="margin:0;color:var(--text);font-size:15px;">라이어 없는 라운드</div>
+        <div class="desc">약 20% 확률로 라이어 없이 진행</div>
+      </div>
+      <label class="toggle">
+        <input type="checkbox" id="no-liar-toggle" />
+        <span class="toggle-slider"></span>
+      </label>
+    </div>
+
+    <div class="section-label">주제 목록</div>
+    <div class="chip-wrap" id="topic-chips"></div>
+    <div class="info-box">총 <strong id="topic-count">0</strong>개 주제 · 매 라운드 랜덤 선택</div>
+
+    <div class="spacer"></div>
+    <button class="btn primary" onclick="startGame()">게임 시작</button>
+  </div>
+
+  <!-- ── CARD REVEAL ── -->
+  <div class="screen" id="s-reveal">
+    <div class="prog-wrap"><div class="prog-fill" id="prog-fill"></div></div>
+    <h2 id="reveal-title">카드 확인</h2>
+    <p class="sub" id="reveal-sub"></p>
+    <div class="info-box" style="text-align:center;">
+      화면을 가리고 본인만 확인하세요.<br/>확인 후 다음 사람에게 넘겨주세요.
+    </div>
+    <button class="btn primary" onclick="showCardModal()">카드 보기</button>
+  </div>
+
+  <!-- ── PLAY ── -->
+  <div class="screen" id="s-play">
+    <div class="section-label" id="round-label">라운드 1</div>
+    <h2>토론 시간</h2>
+    <p class="sub">각자 주제와 관련된 말을 하며 라이어를 찾아내세요.</p>
+
+    <div class="info-box" style="text-align:center;font-size:18px;font-weight:600;">
+      주제는 각자 카드를 확인했습니다
+    </div>
+
+    <div class="section-label">현재 점수</div>
+    <div class="score-grid" id="play-scores"></div>
+
+    <div class="spacer"></div>
+    <button class="btn primary" onclick="goVote()">투표하기</button>
+    <button class="btn secondary" onclick="if(confirm('처음으로 돌아갈까요?')) goSetup()">처음으로</button>
+  </div>
+
+  <!-- ── VOTE ── -->
+  <div class="screen" id="s-vote">
+    <h2>라이어 투표</h2>
+    <p class="sub">가장 의심되는 플레이어를 선택하세요.</p>
+    <div class="vote-list" id="vote-list"></div>
+    <button class="btn primary" onclick="submitVote()">투표 완료</button>
+    <button class="btn secondary" onclick="goPlay()">돌아가기</button>
+  </div>
+
+  <!-- ── LIAR GUESS ── -->
+  <div class="screen" id="s-guess">
+    <h2>🎯 라이어의 기회!</h2>
+    <p class="sub" id="guess-sub">시민들이 <strong id="guess-liar-name"></strong>을(를) 라이어로 지목했습니다.<br/>주제를 맞추면 역전할 수 있어요!</p>
+    <div class="field">
+      <label>주제가 무엇이라고 생각하나요?</label>
+      <input type="text" id="guess-input" placeholder="주제 입력..." />
+    </div>
+    <button class="btn primary" onclick="submitGuess()">정답 제출</button>
+  </div>
+
+  <!-- ── RESULT ── -->
+  <div class="screen" id="s-result">
+    <h2>라운드 결과</h2>
+    <p class="sub" id="result-sub"></p>
+    <div class="result-box" id="result-detail"></div>
+
+    <div class="section-label">점수 현황 (목표: 10점)</div>
+    <div class="score-grid" id="result-scores"></div>
+
+    <div class="spacer"></div>
+    <button class="btn primary" onclick="nextRound()">다음 라운드</button>
+    <button class="btn secondary" onclick="if(confirm('처음으로 돌아갈까요?')) goSetup()">처음으로</button>
+  </div>
+
+  <!-- ── WINNER ── -->
+  <div class="screen" id="s-winner">
+    <div class="winner-hero">
+      <div class="winner-trophy">🏆</div>
+      <div class="winner-label">승리!</div>
+      <div class="winner-name" id="winner-name"></div>
+    </div>
+    <div class="section-label">최종 점수</div>
+    <div class="score-grid" id="winner-scores"></div>
+    <div class="spacer"></div>
+    <button class="btn primary" onclick="goSetup()">새 게임 시작</button>
+  </div>
+
+</div>
+
+<!-- ── CARD MODAL ── -->
+<div class="overlay" id="card-overlay" style="display:none" onclick="event.stopPropagation()">
+  <div class="modal">
+    <div class="modal-handle"></div>
+    <span class="badge" id="card-badge"></span>
+    <h3 id="card-name"></h3>
+    <p class="msub" id="card-msub">화면을 가리고 본인만 확인하세요</p>
+    <div id="card-topic-wrap">
+      <div style="font-size:13px;color:var(--text2);margin-bottom:4px;">이번 라운드 주제</div>
+      <div class="topic-big" id="card-topic"></div>
+    </div>
+    <button class="btn primary" onclick="closeCard()">확인 완료</button>
+  </div>
+</div>
+
+<script>
+const TOPICS = [
+  "짜장면","피자","치킨","삼겹살","떡볶이","라면","초밥","버거",
+  "강아지","고양이","사자","코끼리","펭귄","토끼","곰","여우",
+  "축구","농구","야구","테니스","수영","태권도","골프","배구",
+  "여름","겨울","봄","가을",
+  "바다","산","사막","우주",
+  "의사","선생님","경찰","요리사","소방관","파일럿",
+  "학교","병원","공항","마트","도서관",
+  "BTS","아이유","손흥민","류현진",
+  "한국","일본","미국","프랑스","브라질",
+  "영화관","놀이공원","동물원","수족관"
+];
+
+const WIN = 10;
+let G = {};
+
+function $(id){ return document.getElementById(id); }
+function show(id){
+  document.querySelectorAll('.screen').forEach(s=>s.classList.remove('active'));
+  $(id).classList.add('active');
+  window.scrollTo(0,0);
+}
+
+// --- SETUP ---
+function initSetup(){
+  renderPlayerFields();
+  $('player-count').addEventListener('input', renderPlayerFields);
+  renderTopicChips();
+}
+
+function renderPlayerFields(){
+  const n = Math.min(8, Math.max(2, parseInt($('player-count').value)||4));
+  const list = $('player-list');
+  const existing = [...list.querySelectorAll('input')].map(i=>i.value);
+  list.innerHTML='';
+  for(let i=0;i<n;i++){
+    const d=document.createElement('div');
+    d.className='field';
+    d.innerHTML=`<input type="text" placeholder="플레이어 ${i+1}" value="${existing[i]||'플레이어 '+(i+1)}" />`;
+    list.appendChild(d);
+  }
+}
+
+function renderTopicChips(){
+  const wrap=$('topic-chips');
+  wrap.innerHTML='';
+  TOPICS.slice(0,20).forEach(t=>{
+    const c=document.createElement('span');
+    c.className='chip'; c.textContent=t;
+    wrap.appendChild(c);
+  });
+  if(TOPICS.length>20){
+    const c=document.createElement('span');
+    c.className='chip'; c.textContent=`+${TOPICS.length-20}개 더`;
+    wrap.appendChild(c);
+  }
+  $('topic-count').textContent=TOPICS.length;
+}
+
+function startGame(){
+  const n=Math.min(8,Math.max(2,parseInt($('player-count').value)||4));
+  const inputs=[...$('player-list').querySelectorAll('input')];
+  G.players=inputs.map((inp,i)=>inp.value.trim()||`플레이어 ${i+1}`);
+  G.noLiarChance=$('no-liar-toggle').checked;
+  G.scores={};
+  G.players.forEach(p=>G.scores[p]=0);
+  G.round=1;
+  startRound();
+}
+
+// --- ROUND ---
+function startRound(){
+  G.topic=TOPICS[Math.floor(Math.random()*TOPICS.length)];
+  const noLiar=G.noLiarChance&&Math.random()<0.2;
+  G.liarIdx=noLiar?-1:Math.floor(Math.random()*G.players.length);
+  G.revealIdx=0;
+  G.selectedVote=null;
+  showReveal();
+}
+
+function showReveal(){
+  const total=G.players.length;
+  const i=G.revealIdx;
+  $('prog-fill').style.width=((i/total)*100)+'%';
+  $('reveal-title').textContent=`${G.players[i]}님 차례`;
+  $('reveal-sub').textContent=`(${i+1}/${total}) 다른 사람은 화면을 보지 마세요.`;
+  show('s-reveal');
+}
+
+function showCardModal(){
+  const i=G.revealIdx;
+  const isLiar=G.liarIdx===i;
+  const noLiar=G.liarIdx===-1;
+  const badge=$('card-badge');
+  const topic=$('card-topic');
+
+  $('card-name').textContent=G.players[i];
+
+  if(noLiar){
+    badge.className='badge no-liar'; badge.textContent='✦ 라이어 없음';
+    topic.textContent=G.topic;
+    topic.style.color='';
+  } else if(isLiar){
+    badge.className='badge liar'; badge.textContent='🎭 라이어';
+    topic.textContent='???';
+    topic.style.color='var(--text2)';
+  } else {
+    badge.className='badge citizen'; badge.textContent='✓ 시민';
+    topic.textContent=G.topic;
+    topic.style.color='';
+  }
+  $('card-overlay').style.display='flex';
+}
+
+function closeCard(){
+  $('card-overlay').style.display='none';
+  G.revealIdx++;
+  if(G.revealIdx<G.players.length) showReveal();
+  else goPlay();
+}
+
+// --- PLAY ---
+function goPlay(){
+  $('round-label').textContent=`라운드 ${G.round}`;
+  renderScores('play-scores');
+  show('s-play');
+}
+
+function renderScores(id){
+  const maxScore=Math.max(...Object.values(G.scores));
+  const grid=$(id);
+  grid.innerHTML='';
+  G.players.forEach(p=>{
+    const s=G.scores[p];
+    const lead=s>0&&s===maxScore;
+    const card=document.createElement('div');
+    card.className='score-card'+(lead?' leading':'');
+    card.innerHTML=`<div class="score-name">${p}</div><div class="score-val${lead?' leading':''}">${s}</div>`;
+    grid.appendChild(card);
+  });
+}
+
+// --- VOTE ---
+function goVote(){
+  const list=$('vote-list');
+  list.innerHTML='';
+  G.selectedVote=null;
+
+  G.players.forEach((p,i)=>{
+    const item=document.createElement('div');
+    item.className='vote-item';
+    item.id=`vi-${i}`;
+    item.innerHTML=`<span>${p}</span><div class="check"></div>`;
+    item.onclick=()=>selectVote(i);
+    list.appendChild(item);
+  });
+
+  if(G.noLiarChance){
+    const item=document.createElement('div');
+    item.className='vote-item';
+    item.id='vi-none';
+    item.innerHTML=`<span>라이어 없음</span><div class="check"></div>`;
+    item.onclick=()=>selectVote(-1);
+    list.appendChild(item);
+  }
+  show('s-vote');
+}
+
+function selectVote(idx){
+  G.selectedVote=idx;
+  document.querySelectorAll('.vote-item').forEach(el=>el.classList.remove('selected'));
+  const target=idx===-1?$('vi-none'):$(`vi-${idx}`);
+  if(target) target.classList.add('selected');
+}
+
+function submitVote(){
+  if(G.selectedVote===null){ alert('투표할 대상을 선택하세요.'); return; }
+
+  if(G.liarIdx===-1){
+    // 라이어 없는 라운드
+    if(G.selectedVote===-1){
+      // 정답: 모두 1점
+      G.players.forEach(p=>G.scores[p]+=1);
+      showResult('라이어가 없었습니다! 모두 정답!', true, true, null);
+    } else {
+      // 오답: 아무도 점수 없음
+      showResult(`라이어가 없었는데 ${G.players[G.selectedVote]}님을 지목했습니다. 아무도 점수를 얻지 못합니다.`, false, false, null);
+    }
+  } else {
+    const caughtLiar=G.selectedVote===G.liarIdx;
+    if(caughtLiar){
+      // 라이어 잡힘 → 라이어 기회
+      $('guess-liar-name').textContent=G.players[G.liarIdx];
+      $('guess-input').value='';
+      show('s-guess');
+    } else {
+      // 라이어 못 잡음 → 라이어 2점
+      G.scores[G.players[G.liarIdx]]+=2;
+      showResult(`라이어 ${G.players[G.liarIdx]}님을 잡지 못했습니다!`, false, false, null);
+    }
+  }
+}
+
+function submitGuess(){
+  const guess=$('guess-input').value.trim();
+  if(!guess){ alert('주제를 입력하세요.'); return; }
+  const correct=guess===G.topic||G.topic.includes(guess)||guess.includes(G.topic);
+  if(correct){
+    // 라이어가 맞춤 → 라이어 3점
+    G.scores[G.players[G.liarIdx]]+=3;
+    showResult(`라이어 ${G.players[G.liarIdx]}님이 주제(${G.topic})를 맞췄습니다! 역전!`, false, true, G.players[G.liarIdx]);
+  } else {
+    // 라이어 틀림 → 시민들 1점씩
+    G.players.forEach((p,i)=>{ if(i!==G.liarIdx) G.scores[p]+=1; });
+    showResult(`라이어가 주제를 틀렸습니다! 시민들이 점수를 획득했습니다.`, true, false, null);
+  }
+}
+
+// --- RESULT ---
+function showResult(summary, citizenWin, liarGuessCorrect, specialWinner){
+  $('result-sub').textContent=summary;
+
+  const d=$('result-detail');
+  let html=`
+    <div class="result-row"><span class="result-label">이번 라운드 주제</span><span class="result-val">${G.topic}</span></div>
+    <div class="result-row"><span class="result-label">라이어</span><span class="result-val">${G.liarIdx===-1?'없음':G.players[G.liarIdx]}</span></div>
+  `;
+  if(G.liarIdx!==-1){
+    html+=`<div class="result-row"><span class="result-label">지목된 플레이어</span><span class="result-val">${G.selectedVote===-1?'라이어 없음':G.players[G.selectedVote]}</span></div>`;
+  }
+  // score changes
+  html+=`<div class="result-row" style="margin-top:8px;"><span class="result-label" style="font-weight:600;color:var(--text)">점수 변동</span></div>`;
+  G.players.forEach(p=>{
+    const s=G.scores[p];
+    html+=`<div class="result-row"><span>${p}</span><span class="result-val pos">${s}점</span></div>`;
+  });
+  d.innerHTML=html;
+
+  renderScores('result-scores');
+
+  // Check winner
+  const topScore=Math.max(...Object.values(G.scores));
+  if(topScore>=WIN){
+    const winners=G.players.filter(p=>G.scores[p]>=WIN);
+    setTimeout(()=>showWinner(winners),1200);
+    return;
+  }
+  show('s-result');
+}
+
+function nextRound(){
+  G.round++;
+  startRound();
+}
+
+// --- WINNER ---
+function showWinner(winners){
+  $('winner-name').textContent=winners.join(', ');
+  renderScores('winner-scores');
+  show('s-winner');
+}
+
+// --- RESET ---
+function goSetup(){
+  show('s-setup');
+}
+
+// Init
+initSetup();
+</script>
+
+<script>
+if('serviceWorker' in navigator){
+  window.addEventListener('load',()=>{
+    navigator.serviceWorker.register('sw.js').catch(()=>{});
+  });
+}
+</script>
+</body>
+</html>
